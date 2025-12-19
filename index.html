@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>HTML-bezume Idle Capybara</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --text:#eef2f7; --muted:#a8b3c7; --card:#1d2333; --border:#2a3247;
+      --accent:#7bd389; --accent2:#7bb3ff; --accent3:#ff7bd3;
+      --danger:#ff6b6b; --ok:#58b873;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body {
+      margin:0; font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;
+      color:var(--text);
+      background:
+        radial-gradient(1100px 500px at 10% -10%, #0f1630 0%, #0b0e1c 60%) fixed,
+        radial-gradient(900px 600px at 90% 110%, rgba(123,179,255,.12), rgba(0,0,0,0)) fixed;
+      overflow-x:hidden;
+    }
+
+    /* Снегопад: canvas под контентом */
+    #snowCanvas{
+      position:fixed; inset:0; z-index:0; pointer-events:none;
+    }
+
+    .wrap{position:relative; z-index:1; max-width:980px; margin:0 auto; padding:20px}
+    header{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px}
+    h1{margin:0; font-size:24px; font-weight:900; letter-spacing:.2px}
+    .badge{background:var(--accent); color:#0b121f; padding:6px 10px; border-radius:10px; font-weight:800; font-size:12px}
+    .grid2{display:grid; grid-template-columns:1fr; gap:16px}
+    @media(min-width:860px) {.grid2{grid-template-columns:1.2fr .8fr}}
+    .card{
+      background:linear-gradient(180deg, #113d2e 0%, #171d3a 100%);
+      border:1px solid var(--border); border-radius:16px; padding:14px;
+    }
+    .btn{background:var(--accent); color:#0b121f; border:none; border-radius:12px; padding:12px 18px; font-weight:800; font-size:14px; cursor:pointer}
+    .btn.secondary{background:#202743; color:var(--text); border:3px solid #58b873}
+    .btn.secondary:hover{border-color:#7bd389}
+    .row{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+    .chip{background:#141a2b; border:1px solid var(--border); padding:10px 12px; border-radius:12px; font-weight:800}
+    .big{font-size:20px}
+    .muted{color:var(--muted)}
+    .input{background:#11173c; border:1px solid var(--border); color:var(--text); border-radius:12px; padding:12px 14px; font-size:18px; min-width:120px}
+    .tap{display:flex; align-items:center; justify-content:center;
+      background:linear-gradient(180deg, #202743 0%, #151a30 100%);
+      border:1px solid var(--border); border-radius:16px; min-height:240px; position:relative; overflow:hidden}
+    .capy{font-size:76px !important; filter:drop-shadow(0 6px 14px rgba(0,0,0,.4)); transition:.6s ease;}
+    .tap:active .capy{transform:scale(0.96)}
+    .tap:before{content:""; width:140px; height:140px; border-radius:50%;
+      background:radial-gradient(closest-side, rgba(123,179,255,.45), rgba(123,179,255,0));
+      position:absolute; animation:pulse .8s ease-out; left:50%; top:50%; transform:translate(-50%,-50%);
+    }
+    @keyframes pulse { from {transform:translate(-50%,-50%) scale(.3); opacity:.8} to {transform:translate(-50%,-50%) scale(1.2); opacity:0}}
+
+    .shop-item {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 10px; border-radius: 12px; border: 1px solid var(--border); background: #12172a;
+    }
+    .shop-item + .shop-item { margin-top: 10px; }
+
+    footer { margin-top: 14px; font-size: 12px; color: var(--muted); text-align: center; }
+
+    /* Модалки и тосты */
+    .modal {
+      display:none; position:fixed; top:10%; left:10%; width:80%; max-height:78%;
+      background:#1d2333; border:2px solid var(--border); border-radius:16px; padding:20px; z-index:1000; overflow-y:auto; color:var(--text);
+    }
+    .modal h2{margin-top:0}
+    #achievementsModal.modal{z-index:1000}
+    #accessoriesModal.modal{z-index:1100}
+    #eventModal.modal{z-index:1200}
+
+    #achievementToast {
+      display: none; position: fixed; top: 0; left: 50%; transform: translateX(-50%);
+      background: var(--accent2); color: #0b121f; padding: 12px 20px; border-radius: 0 12px 12px 12px; font-weight: 800; z-index: 2000;
+    }
+
+    #remainingInfo { margin-top:10px; font-weight:800; color:var(--accent2); text-align:center; }
+
+    /* Внутри модалки эвента */
+    .event-menu{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px}
+    .event-section{background:#11173c; border:1px solid var(--border); border-radius:12px; padding:12px; margin-top:10px}
+    .event-shop-item{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px; border:1px solid var(--border); border-radius:12px; background:#12172a}
+    .event-shop-item + .event-shop-item{margin-top:8px}
+    .tag{display:inline-block; background:#141a2b; border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-weight:800}
+
+    .ok{color:var(--ok)}
+    .danger{color:var(--danger)}
+  </style>
+</head>
+<body>
+<canvas id="snowCanvas"></canvas>
+
+<div class="wrap">
+  <header>
+    <div class="row">
+      <h1>HTML-bezume Idle Capybara</h1>
+      <span class="badge">v2.3 (Новогодний эвент)</span>
+    </div>
+    <div class="row">
+      <button id="accessoriesBtn" class="btn secondary">🧢 Аксессуары</button>
+      <button id="achievementsBtn" class="btn secondary">🏆</button>
+      <button id="eventBtn" class="btn secondary">🍊 Новогодний эвент</button> <!-- NEW -->
+      <button id="resetBtn" class="btn secondary">Сбросить прогресс</button>
+    </div>
+  </header>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <span class="chip big">Баланс: <span id="balance">0</span></span>
+        <span class="chip">Доход/сек: <span id="pps">0</span></span>
+        <span class="chip">Клики: <span id="clicks">0</span></span>
+        <span class="chip">🍊 Мандаринки: <span id="mandarins">0</span></span> <!-- NEW -->
+      </div>
+      <div class="tap" id="tapArea">
+        <div class="capy" id="capy">🦫</div>
+      </div>
+      <div id="remainingInfo">Осталось кликов: <span id="remainingClicks">1500</span></div>
+      <div class="row" style="margin-top:12px"><button id="saveBtn" class="btn secondary">Сохранить</button></div>
+      <p class="muted" id="hint" style="margin-top:8px">🦫 Жми на капибару — получай очки. Покупай апгрейды — капибара фармит сама.</p>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <span class="chip">Клик: <span id="perClick">1</span></span>
+        <span class="chip">Авто: <span id="perSec">0</span>/сек</span>
+      </div>
+    </div>
+
+    <div id="shop" class="card">
+      <!-- Базовые апгрейды -->
+      <div class="shop-item">
+        <div class="meta"><div class="title">Палочка удачи ✨</div><div class="desc">+1 к доходу за клик.</div></div>
+        <div class="act"><span class="price" id="priceClick">Цена: 10</span><button class="btn" id="buyClick">Купить</button></div>
+      </div>
+
+      <!-- Авто-апгрейды -->
+      <div class="shop-item">
+        <div class="meta"><div class="title">Маленькая ферма 🌿</div><div class="desc">+1 очко/сек.</div></div>
+        <div class="act"><span class="price" id="priceAuto1">Цена: 25</span><button class="btn" id="buyAuto1">Купить</button></div>
+      </div>
+
+      <div class="shop-item">
+        <div class="meta"><div class="title">Большая ферма 🏡</div><div class="desc">+10 очков/сек.</div></div>
+        <div class="act"><span class="price" id="priceAuto2">Цена: 400</span><button class="btn" id="buyAuto2">Купить</button></div>
+      </div>
+
+      <div class="shop-item">
+        <div class="meta"><div class="title">Средняя ферма 🌾</div><div class="desc">+50 очков/сек.</div></div>
+        <div class="act"><span class="price" id="priceAuto3">Цена: 2 500</span><button class="btn" id="buyAuto3">Купить</button></div>
+      </div>
+
+      <div class="shop-item">
+        <div class="meta"><div class="title">Ранчо 🐮</div><div class="desc">+250 очков/сек.</div></div>
+        <div class="act"><span class="price" id="priceAuto4">Цена: 15 000</span><button class="btn" id="buyAuto4">Купить</button></div>
+      </div>
+
+      <div class="shop-item">
+        <div class="meta"><div class="title">Завод ❄️</div><div class="desc">+1 000 очков/сек.</div></div>
+        <div class="act"><span class="price" id="priceAuto5">Цена: 100 000</span><button class="btn" id="buyAuto5">Купить</button></div>
+      </div>
+
+      <div class="shop-item">
+        <div class="meta"><div class="title">Город 🏙️</div><div class="desc">+5 000 очков/сек.</div></div>
+        <div class="act"><span class="price" id="priceAuto6">Цена: 600 000</span><button class="btn" id="buyAuto6">Купить</button></div>
+      </div>
+      <div class="shop-item">
+        <div class="meta"><div class="title">Мегаполис 🏙️</div><div class="desc">+25 000 очков/сек.</div></div>
+        <div class="act"><span class="price" id="priceAuto7">Цена: 3 000 000</span><button class="btn" id="buyAuto7">Купить</button></div>
+      </div>
+      <div class="shop-item">
+        <div class="meta"><div class="title">Империя 🌟</div><div class="desc">+100 000 очков/сек.</div></div>
+        <div class="act"><span class="price" id="priceAuto8">Цена: 15 000 000</span><button class="btn" id="buyAuto8">Купить</button></div>
+      </div>
+      <div class="shop-item">
+        <div class="meta"><div class="title">Галактическая ферма 🚀</div><div class="desc">+500 000 очков/сек.</div></div>
+        <div class="act"><span class="price" id="priceAuto9">Цена: 80 000 000</span><button class="btn" id="buyAuto9">Купить</button></div>
+      </div>
+      <div class="shop-item">
+        <div class="meta"><div class="title">Межмирная ферма 🎯</div><div class="desc">+2 500 000 очков/сек.</div></div>
+        <div class="act"><span class="price" id="priceAuto10">Цена: 400 000 000</span><button class="btn" id="buyAuto10">Купить</button></div>
+      </div>
+
+      <!-- ЕДИНСТВЕННЫЙ множитель: Мифическая капибара -->
+      <div class="shop-item">
+        <div class="meta"><div class="title">Мифическая капибара ✨</div><div class="desc">Множитель дохода ×1.1.</div></div>
+        <div class="act"><span class="price" id="priceMultMyth">Цена: 50 000 000</span><button class="btn" id="buyMultMyth">Купить</button></div>
+      </div>
+    </div>
+
+    <footer>Неоновый фон с партиклами, чистый HTML/CSS/JS, локальные сохранения. Сезонный эвент и снегопад.</footer>
+  </div>
+
+  <!-- Модалка достижений -->
+  <div id="achievementsModal" class="modal">
+    <h2>Достижения</h2>
+    <ul id="achievementsList"></ul>
+    <button class="btn secondary" onclick="closeAchievements()">Закрыть</button>
+  </div>
+
+  <!-- Модалка аксессуаров -->
+  <div id="accessoriesModal" class="modal">
+    <h2>Аксессуары</h2>
+    <div class="shop-item">
+      <div class="meta"><div class="title">Модные очки 😎</div><div class="desc">Каждые 10 сек дают +5 очков.</div></div>
+      <div class="act"><span class="price" id="priceSkinGlasses">Цена: 100</span><button class="btn" id="buySkinGlasses">Купить</button></div>
+    </div>
+    <div class="shop-item">
+      <div class="meta"><div class="title">Ушанка 🧢</div><div class="desc">+10% регенерации лимита (итого +2 клика/сек).</div></div>
+      <div class="act"><span class="price" id="priceSkinUshanka">Цена: 20 000</span><button class="btn" id="buySkinUshanka">Купить</button></div>
+    </div>
+    <div class="shop-item">
+      <div class="meta"><div class="title">Шляпа 🎩</div><div class="desc">Мгновенно даёт +50 к балансу.</div></div>
+      <div class="act"><span class="price" id="priceSkinHat">Цена: 500</span><button class="btn" id="buySkinHat">Купить</button></div>
+    </div>
+    <div class="shop-item">
+      <div class="meta"><div class="title">Костюм капибары 🦫</div><div class="desc">Увеличивает доход ×1.2.</div></div>
+      <div class="act"><span class="price" id="priceSkinSuit">Цена: 5 000</span><button class="btn" id="buySkinSuit">Купить</button></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn secondary" onclick="closeAccessories()">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Модалка новогоднего эвента -->
+  <div id="eventModal" class="modal">
+    <h2>🎄 Новогодний эвент</h2>
+    <div class="event-menu">
+      <button class="btn secondary" id="eventAchBtn">🏆</button>
+      <button class="btn secondary" id="eventDailyBtn">🎁</button>
+      <button class="btn secondary" id="eventShopBtn">🛍️</button>
+      <button class="btn secondary" id="eventInfoBtn">🍊 Как получать?</button>
+      <button class="btn" id="closeEventBtn">Закрыть</button>
+    </div>
+
+    <div id="eventContent">
+      <!-- динамически подставляется -->
+    </div>
+  </div>
+
+  <!-- Всплывающее уведомление -->
+  <div id="achievementToast"></div>
+
+  <script>
+    const state = {
+      balance: 0,
+      perClickBase: 1,
+      perSecBase: 0,
+      clickUpgrades: 0,
+      auto1: 0, auto2: 0, auto3: 0, auto4: 0, auto5: 0,
+      auto6: 0, auto7: 0, auto8: 0, auto9: 0, auto10: 0,
+
+      // Единственный множитель
+      multCount: 0,
+      mythBought: false,
+
+      // Лимит кликов
+      remainingClicks: 1500,
+      maxClicks: 1500,
+      regenRate: 1,
+
+      // Учёт общего количества тапов
+      totalClicks: 0,
+
+      // Аксессуары
+      accessoriesOwned: {glasses:false, ushanka:false, hat:false, suit:false},
+      accessoriesTimers: {glasses:null},
+
+      // Автосейв
+      lastExit: Date.now(),
+      autosaveSec: 15,
+
+      // --- Новогодний эвент ---
+      mandarins: 0,                 // счётчик мандаринок
+      mandarinClickThreshold: randBetween(50,100), // сколько кликов до следующей мандаринки
+      mandarinClickProgress: 0,     // прогресс кликов к следующей мандаринке
+      sessionStartedAt: Date.now(), // для «2 минуты онлайн»
+      dailyClaimedCount: 0,         // сколько подарков уже взято (0..13)
+      lastDailyClaimAt: 0,          // метка времени последнего взятия
+      dailyAvailableFlag: false,    // станет true после 2 минут онлайна
+    };
+
+    const el = {
+      balance: document.getElementById('balance'),
+      pps: document.getElementById('pps'),
+      clicks: document.getElementById('clicks'),
+      perClick: document.getElementById('perClick'),
+      perSec: document.getElementById('perSec'),
+
+      priceClick: document.getElementById('priceClick'),
+      priceAuto1: document.getElementById('priceAuto1'),
+      priceAuto2: document.getElementById('priceAuto2'),
+      priceAuto3: document.getElementById('priceAuto3'),
+      priceAuto4: document.getElementById('priceAuto4'),
+      priceAuto5: document.getElementById('priceAuto5'),
+      priceAuto6: document.getElementById('priceAuto6'),
+      priceAuto7: document.getElementById('priceAuto7'),
+      priceAuto8: document.getElementById('priceAuto8'),
+      priceAuto9: document.getElementById('priceAuto9'),
+      priceAuto10: document.getElementById('priceAuto10'),
+
+      priceMultMyth: document.getElementById('priceMultMyth'),
+
+      priceSkinGlasses: document.getElementById('priceSkinGlasses'),
+      priceSkinUshanka: document.getElementById('priceSkinUshanka'),
+      priceSkinHat: document.getElementById('priceSkinHat'),
+      priceSkinSuit: document.getElementById('priceSkinSuit'),
+
+      mandarins: document.getElementById('mandarins'),
+      tapArea: document.getElementById('tapArea'),
+      resetBtn: document.getElementById('resetBtn'),
+      saveBtn: document.getElementById('saveBtn'),
+      autosaveSec: document.getElementById('autosaveSec'), // может отсутствовать, проверим
+      achievementsModal: document.getElementById('achievementsModal'),
+      accessoriesModal: document.getElementById('accessoriesModal'),
+      achievementsBtn: document.getElementById('achievementsBtn'),
+      accessoriesBtn: document.getElementById('accessoriesBtn'),
+      remainingClicks: document.getElementById('remainingClicks'),
+
+      eventBtn: document.getElementById('eventBtn'),
+      eventModal: document.getElementById('eventModal'),
+      eventContent: document.getElementById('eventContent'),
+      eventAchBtn: document.getElementById('eventAchBtn'),
+      eventDailyBtn: document.getElementById('eventDailyBtn'),
+      eventShopBtn: document.getElementById('eventShopBtn'),
+      eventInfoBtn: document.getElementById('eventInfoBtn'),
+      closeEventBtn: document.getElementById('closeEventBtn'),
+
+      toast: document.getElementById('achievementToast'),
+      snowCanvas: document.getElementById('snowCanvas'),
+    };
+
+    function randBetween(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+    function getPrices(){
+      return {
+        click: Math.floor(10 * Math.pow(1.25, state.clickUpgrades)),
+
+        auto1: Math.floor(25 * Math.pow(1.22, state.auto1)),
+        auto2: Math.floor(400 * Math.pow(1.18, state.auto2)),
+        auto3: Math.floor(2500 * Math.pow(1.16, state.auto3)),
+        auto4: Math.floor(15000 * Math.pow(1.16, state.auto4)),
+        auto5: Math.floor(100000 * Math.pow(1.14, state.auto5)),
+        auto6: Math.floor(600000 * Math.pow(1.14, state.auto6)),
+        auto7: Math.floor(3000000 * Math.pow(1.12, state.auto7)),
+        auto8: Math.floor(15000000 * Math.pow(1.12, state.auto8)),
+        auto9: Math.floor(80000000 * Math.pow(1.10, state.auto9)),
+        auto10: Math.floor(400000000 * Math.pow(1.10, state.auto10)),
+
+        // единственный множитель
+        multMyth: Math.floor(50000000 * Math.pow(1.35, state.multCount)),
+
+        // аксессуары
+        skinGlasses: 100,
+        skinUshanka: 20000,
+        skinHat: 500,
+        skinSuit: 5000
+      };
+    }
+
+    function getMultiplier(){
+      const suitMul = state.accessoriesOwned.suit ? 1.2 : 1.0;
+      return Math.pow(1.1, state.multCount) * suitMul;
+    }
+
+    function incomePerClick(){
+      return Math.floor((state.perClickBase + state.clickUpgrades) * getMultiplier());
+    }
+
+    function incomePerSec(){
+      const autoGain =
+        state.auto1 * 1 +
+        state.auto2 * 10 +
+        state.auto3 * 50 +
+        state.auto4 * 250 +
+        state.auto5 * 1000 +
+        state.auto6 * 5000 +
+        state.auto7 * 25000 +
+        state.auto8 * 100000 +
+        state.auto9 * 500000 +
+        state.auto10 * 2500000;
+      return Math.floor((state.perSecBase + autoGain) * getMultiplier());
+    }
+
+    function render(){
+      el.balance.textContent = state.balance.toLocaleString('ru-RU');
+      el.clicks.textContent = state.totalClicks.toLocaleString('ru-RU');
+      el.perClick.textContent = incomePerClick().toLocaleString('ru-RU');
+      el.perSec.textContent = incomePerSec().toLocaleString('ru-RU');
+      el.pps.textContent = incomePerSec().toLocaleString('ru-RU');
+      el.mandarins.textContent = state.mandarins.toLocaleString('ru-RU');
+
+      const p = getPrices();
+      if(el.priceClick) el.priceClick.textContent = 'Цена: ' + p.click.toLocaleString('ru-RU');
+      el.priceAuto1.textContent = 'Цена: ' + p.auto1.toLocaleString('ru-RU');
+      el.priceAuto2.textContent = 'Цена: ' + p.auto2.toLocaleString('ru-RU');
+      el.priceAuto3.textContent = 'Цена: ' + p.auto3.toLocaleString('ru-RU');
+      el.priceAuto4.textContent = 'Цена: ' + p.auto4.toLocaleString('ru-RU');
+      el.priceAuto5.textContent = 'Цена: ' + p.auto5.toLocaleString('ru-RU');
+      el.priceAuto6.textContent = 'Цена: ' + p.auto6.toLocaleString('ru-RU');
+      el.priceAuto7.textContent = 'Цена: ' + p.auto7.toLocaleString('ru-RU');
+      el.priceAuto8.textContent = 'Цена: ' + p.auto8.toLocaleString('ru-RU');
+      el.priceAuto9.textContent = 'Цена: ' + p.auto9.toLocaleString('ru-RU');
+      el.priceAuto10.textContent = 'Цена: ' + p.auto10.toLocaleString('ru-RU');
+
+      el.priceMultMyth.textContent = 'Цена: ' + p.multMyth.toLocaleString('ru-RU');
+
+      el.priceSkinGlasses.textContent = 'Цена: ' + p.skinGlasses.toLocaleString('ru-RU');
+      el.priceSkinUshanka.textContent = 'Цена: ' + p.skinUshanka.toLocaleString('ru-RU');
+      el.priceSkinHat.textContent = 'Цена: ' + p.skinHat.toLocaleString('ru-RU');
+      el.priceSkinSuit.textContent = 'Цена: ' + p.skinSuit.toLocaleString('ru-RU');
+
+      el.remainingClicks.textContent = state.remainingClicks.toLocaleString('ru-RU');
+
+      checkAchievements();
+    }
+
+    const KEY = 'capy_idle_save_v3_event';
+    function save(){
+      const payload = { ...state, lastExit: Date.now() };
+      localStorage.setItem(KEY, JSON.stringify(payload));
+    }
+    function load(){
+      const raw = localStorage.getItem(KEY);
+      if(!raw) return;
+      try{
+        const data = JSON.parse(raw);
+        Object.assign(state, data);
+
+        if(typeof state.lastExit !== 'number') state.lastExit = Date.now();
+        if(typeof state.maxClicks !== 'number') state.maxClicks = 1500;
+        if(typeof state.regenRate !== 'number') state.regenRate = 1;
+
+        if(!state.accessoriesOwned) state.accessoriesOwned = {glasses:false, ushanka:false, hat:false, suit:false};
+        if(!state.accessoriesTimers) state.accessoriesTimers = {glasses:null};
+
+        if(typeof state.mythBought !== 'boolean') state.mythBought = false;
+        if(typeof state.totalClicks !== 'number') state.totalClicks = 0;
+        if(typeof state.remainingClicks !== 'number') state.remainingClicks = 1500;
+
+        // эвент поля
+        if(typeof state.mandarins !== 'number') state.mandarins = 0;
+        if(typeof state.mandarinClickThreshold !== 'number') state.mandarinClickThreshold = randBetween(50,100);
+        if(typeof state.mandarinClickProgress !== 'number') state.mandarinClickProgress = 0;
+        if(typeof state.dailyClaimedCount !== 'number') state.dailyClaimedCount = 0;
+        if(typeof state.lastDailyClaimAt !== 'number') state.lastDailyClaimAt = 0;
+        if(typeof state.dailyAvailableFlag !== 'boolean') state.dailyAvailableFlag = false;
+        if(typeof state.sessionStartedAt !== 'number') state.sessionStartedAt = Date.now();
+      }catch(e){}
+    }
+    function reset(){
+      localStorage.removeItem(KEY);
+      localStorage.removeItem('capy_achievements');
+      unlocked = [];
+      Object.assign(state, {
+        balance:0, perClickBase:1, perSecBase:0, clickUpgrades:0,
+        auto1:0, auto2:0, auto3:0, auto4:0, auto5:0,
+        auto6:0, auto7:0, auto8:0, auto9:0, auto10:0,
+        multCount:0, mythBought:false,
+        remainingClicks:1500, maxClicks:1500, regenRate:1,
+        lastExit:Date.now(),
+        autosaveSec:15,
+        accessoriesOwned:{glasses:false, ushanka:false, hat:false, suit:false},
+        accessoriesTimers:{glasses:null},
+        totalClicks:0,
+        mandarins:0, mandarinClickThreshold:randBetween(50,100), mandarinClickProgress:0,
+        sessionStartedAt:Date.now(), dailyClaimedCount:0, lastDailyClaimAt:0, dailyAvailableFlag:false
+      });
+      render();
+    }
+
+    function spawnPulse(x,y){
+      const p = document.createElement('div');
+      p.className = 'pulse';
+      p.style.position='absolute';
+      p.style.left = (x - 70) + 'px';
+      p.style.top  = (y - 70) + 'px';
+      p.style.width='140px'; p.style.height='140px'; p.style.borderRadius='50%';
+      p.style.background='radial-gradient(closest-side, rgba(123,179,255,.45), rgba(123,179,255,0))';
+      p.style.animation='pulse .8s ease-out';
+      el.tapArea.appendChild(p);
+      setTimeout(()=>p.remove(), 800);
+    }
+
+    // ТАП: расходует 1 из remainingClicks, даёт доход, копит прогресс для мандаринки
+    function tap(x,y){
+      if(state.remainingClicks <= 0) return;
+      state.remainingClicks = Math.max(0, state.remainingClicks - 1);
+      const gain = incomePerClick();
+      state.balance += gain;
+      state.totalClicks++;
+      state.mandarinClickProgress++; // NEW: прогресс к мандаринке
+      if(state.mandarinClickProgress >= state.mandarinClickThreshold){
+        state.mandarins++;
+        state.mandarinClickProgress = 0;
+        state.mandarinClickThreshold = randBetween(50,100);
+        showToast('🍊 Получена мандаринка!');
+      }
+      spawnPulse(x,y);
+      render();
+    }
+
+    // Авто-доход
+    let autoTimer = null;
+    function startAuto(){
+      if(autoTimer) clearInterval(autoTimer);
+      autoTimer = setInterval(()=>{
+        state.balance += incomePerSec();
+        render();
+      }, 1000);
+    }
+
+    // Автосейв
+    let autosaveTimer = null;
+    function startAutosave(){
+      if(autosaveTimer) clearInterval(autosaveTimer);
+      autosaveTimer = setInterval(save, Math.max(5, state.autosaveSec || 15) * 1000);
+    }
+
+    // Регенерация лимита кликов
+    let regenTimer = null;
+    function startRegen(){
+      if(regenTimer) clearInterval(regenTimer);
+      regenTimer = setInterval(()=>{
+        if(state.remainingClicks < state.maxClicks){
+          state.remainingClicks = Math.min(state.maxClicks, state.remainingClicks + state.regenRate);
+          render();
+        }
+      }, 1000);
+    }
+
+    // Модные очки: +5 каждые 10 сек
+    function startGlassesTimer(){
+      if(state.accessoriesTimers.glasses) clearInterval(state.accessoriesTimers.glasses);
+      if(!state.accessoriesOwned.glasses) return;
+      state.accessoriesTimers.glasses = setInterval(()=>{
+        state.balance += 5;
+        render();
+      }, 10000);
+    }
+
+    // Оффлайн восстановление
+    function restoreOffline(){
+      const now = Date.now();
+      const diffSec = Math.floor((now - (state.lastExit || now))/1000);
+      if(diffSec <= 0) return;
+
+      // восстановить remainingClicks
+      const clicksRestore = diffSec * state.regenRate;
+      state.remainingClicks = Math.min(state.maxClicks, state.remainingClicks + clicksRestore);
+
+      // очки от «Модных очков»
+      if(state.accessoriesOwned.glasses){
+        const intervals = Math.floor(diffSec / 10);
+        if(intervals > 0) state.balance += intervals * 5;
+      }
+    }
+
+    function showToast(text){
+      el.toast.textContent = text;
+      el.toast.style.display='block';
+      setTimeout(()=>el.toast.style.display='none', 4000);
+    }
+
+    // Достижения (расширены новогодними)
+    const achievements = [
+      {id:'click1000', name:'Клик-мастер', desc:'Сделать 1000 кликов', check:()=>state.totalClicks>=1000},
+      {id:'balance10000', name:'Фермер калибар', desc:'Достичь баланса 10 000', check:()=>state.balance>=10000},
+      {id:'multMyth', name:'Мифическая покупка', desc:'Купить «Мифическая капибара»', check:()=>state.mythBought===true},
+      {id:'accModnik', name:'Модник', desc:'Открыть любой аксессуар', check:()=>Object.values(state.accessoriesOwned).some(Boolean)},
+      {id:'accAll', name:'Аксессуарный магнит', desc:'Открыть все аксессуары', check:()=>Object.values(state.accessoriesOwned).every(Boolean)},
+      {id:'boss', name:'Калибар-босс', desc:'Доход 2 500 000/сек', check:()=>incomePerSec()>=2500000},
+
+      // Новогодние достижения
+      {id:'ny_olivie', name:'Капибара Оливье', desc:'Сделать 2025 кликов в декабре', check:()=>isDecember() && state.totalClicks>=2025},
+      {id:'ny_salute', name:'Капибара Салют', desc:'31 декабря быть в игре 5 минут', check:()=>isDec31() && onlineMinutes()>=5},
+      {id:'ny_mandarin', name:'Капибара Мандаринка', desc:'Собрать 100 мандаринок', check:()=>state.mandarins>=100},
+    ];
+
+    function isDecember(){
+      const d = new Date();
+      return d.getMonth()===11; // 0=январь, 11=декабрь
+    }
+    function isDec31(){
+      const d = new Date();
+      return d.getMonth()===11 && d.getDate()===31;
+    }
+    function onlineMinutes(){
+      return Math.floor((Date.now() - state.sessionStartedAt)/60000);
+    }
+
+    let unlocked = JSON.parse(localStorage.getItem('capy_achievements') || '[]');
+
+    function checkAchievements(){
+      achievements.forEach(a=>{
+        if(!unlocked.includes(a.id) && a.check()){
+          unlocked.push(a.id);
+          localStorage.setItem('capy_achievements', JSON.stringify(unlocked));
+          showToast(`🏆 Достижение: "${a.name}"`);
+        }
+      });
+    }
+
+    function openAchievements(){
+      const modal = el.achievementsModal;
+      const list = document.getElementById('achievementsList');
+      list.innerHTML='';
+      achievements.forEach(a=>{
+        const li = document.createElement('li');
+        const done = unlocked.includes(a.id);
+        li.textContent = `${a.name} — ${a.desc} ${done?'✅':'❌'}`;
+        list.appendChild(li);
+      });
+      modal.style.display='block';
+    }
+    function closeAchievements(){ el.achievementsModal.style.display='none'; }
+    function openAccessories(){ el.accessoriesModal.style.display='block'; }
+    function closeAccessories(){ el.accessoriesModal.style.display='none'; }
+
+    // Интеракции
+    el.tapArea.addEventListener('click', (e)=>{
+      const rect = el.tapArea.getBoundingClientRect();
+      tap(e.clientX - rect.left, e.clientY - rect.top);
+    });
+    el.tapArea.addEventListener('touchstart', (e)=>{
+      const t = e.touches[0];
+      const rect = el.tapArea.getBoundingClientRect();
+      tap(t.clientX - rect.left, t.clientY - rect.top);
+      e.preventDefault();
+    }, {passive:false});
+
+    // Покупки
+    document.getElementById('buyClick').addEventListener('click', ()=>tryBuy('click'));
+    document.getElementById('buyAuto1').addEventListener('click', ()=>tryBuy('auto1'));
+    document.getElementById('buyAuto2').addEventListener('click', ()=>tryBuy('auto2'));
+    document.getElementById('buyAuto3').addEventListener('click', ()=>tryBuy('auto3'));
+    document.getElementById('buyAuto4').addEventListener('click', ()=>tryBuy('auto4'));
+    document.getElementById('buyAuto5').addEventListener('click', ()=>tryBuy('auto5'));
+    document.getElementById('buyAuto6').addEventListener('click', ()=>tryBuy('auto6'));
+    document.getElementById('buyAuto7').addEventListener('click', ()=>tryBuy('auto7'));
+    document.getElementById('buyAuto8').addEventListener('click', ()=>tryBuy('auto8'));
+    document.getElementById('buyAuto9').addEventListener('click', ()=>tryBuy('auto9'));
+    document.getElementById('buyAuto10').addEventListener('click', ()=>tryBuy('auto10'));
+
+    document.getElementById('buyMultMyth').addEventListener('click', ()=>tryBuy('multMyth'));
+
+    // Аксессуары
+    document.getElementById('buySkinGlasses').addEventListener('click', ()=>tryBuy('skinGlasses'));
+    document.getElementById('buySkinUshanka').addEventListener('click', ()=>tryBuy('skinUshanka'));
+    document.getElementById('buySkinHat').addEventListener('click', ()=>tryBuy('skinHat'));
+    document.getElementById('buySkinSuit').addEventListener('click', ()=>tryBuy('skinSuit'));
+
+    // Кнопки меню
+    el.saveBtn.addEventListener('click', ()=>{ save(); render(); });
+    el.resetBtn.addEventListener('click', ()=>{ if(confirm('Сбросить прогресс?')){ reset(); save(); } });
+    if(el.autosaveSec){
+      el.autosaveSec.addEventListener('change', ()=>{
+        const v = parseInt(el.autosaveSec.value||'15',10);
+        state.autosaveSec = Math.max(5,v);
+        startAutosave(); save(); render();
+      });
+    }
+    el.achievementsBtn.addEventListener('click', openAchievements);
+    el.accessoriesBtn.addEventListener('click', openAccessories);
+
+    // --- Новогодний эвент: модалка и разделы ---
+    el.eventBtn.addEventListener('click', ()=>{
+      el.eventModal.style.display='block';
+      renderEventAchievements();
+    });
+    el.closeEventBtn.addEventListener('click', ()=>{ el.eventModal.style.display='none'; });
+
+    el.eventAchBtn.addEventListener('click', renderEventAchievements);
+    el.eventDailyBtn.addEventListener('click', renderEventDaily);
+    el.eventShopBtn.addEventListener('click', renderEventShop);
+    el.eventInfoBtn.addEventListener('click', renderEventInfo);
+
+    // Ежедневные награды
+    const dailyRewards = {
+      1: "x2 клика за тап на 1 час",
+      2: "Секретный аксессуар (+1000 очков за 10 секунд)",
+      3: "Снежинка-бафф (авто-кликер на 5 минут)",
+      4: "Мандариновый буст (+50% дохода на 30 минут)",
+      5: "Скин Капибара-Снеговик",
+      6: "Фейерверк-бафф (x3 клика на 15 минут)",
+      7: "5000 очков",
+      8: "Шапка Деда Мороза",
+      9: "x2 авто-доход на 1 час",
+      10: "Золотая мандаринка (+1% постоянного дохода)",
+      11: "10 000 очков",
+      12: "Салют-эффект (x5 клика на 5 минут)",
+      13: "Мифическая Капибара в праздничном наряде"
+    };
+
+    function renderEventAchievements(){
+      el.eventContent.innerHTML = `
+        <div class="event-section">
+          <h3>Новогодние достижения</h3>
+          <ul>
+            <li>🎯 Капибара Оливье — сделать 2025 кликов в декабре ${unlocked.includes('ny_olivie')?'✅':'❌'}</li>
+            <li>🎆 Капибара Салют — 31 декабря быть в игре 5 минут ${unlocked.includes('ny_salute')?'✅':'❌'}</li>
+            <li>🍊 Капибара Мандаринка — собрать 100 мандаринок ${unlocked.includes('ny_mandarin')?'✅':'❌'}</li>
+          </ul>
+        </div>
+      `;
+    }
+
+    function secondsToHuman(sec){
+      const m = Math.floor(sec/60), s = sec%60;
+      return `${m}м ${s}с`;
+    }
+
+    function renderEventDaily(){
+      const nextDay = state.dailyClaimedCount + 1;
+      const canClaimByDay = nextDay <= 13;
+      const sinceLast = Math.floor((Date.now() - state.lastDailyClaimAt)/1000);
+      const cooldownPassed = state.lastDailyClaimAt===0 || sinceLast >= 24*3600;
+      const onlineSec = Math.floor((Date.now() - state.sessionStartedAt)/1000);
+      const twoMinPassed = onlineSec >= 120;
+      const badge = (twoMinPassed && cooldownPassed && canClaimByDay) ? '<span class="tag ok">🎁 Доступно</span>' : '<span class="tag danger">⏳ Недоступно</span>';
+
+      let listHtml = '';
+      for(let d=1; d<=13; d++){
+        listHtml += `<div>${d}. ${dailyRewards[d]} ${d<=state.dailyClaimedCount?'✅':'❌'}</div>`;
+      }
+
+      el.eventContent.innerHTML = `
+        <div class="event-section">
+          <h3>Ежедневные награды (до 1 января)</h3>
+          <div>Текущий онлайн: ${secondsToHuman(onlineSec)}. Требуется: 2 минуты. ${twoMinPassed?'✅':'❌'}</div>
+          <div>С момента последнего подарка: ${state.lastDailyClaimAt?secondsToHuman(sinceLast):'—'}. Требуется: 24 часа. ${cooldownPassed?'✅':'❌'}</div>
+          <div>Следующий день: ${canClaimByDay?nextDay:'все подарки получены'} ${badge}</div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn" id="claimDailyBtn" ${(!twoMinPassed || !cooldownPassed || !canClaimByDay)?'disabled':''}>Забрать подарок</button>
+          </div>
+          <div class="event-section" style="margin-top:10px">${listHtml}</div>
+        </div>
+      `;
+
+      const btn = document.getElementById('claimDailyBtn');
+      if(btn){
+        btn.addEventListener('click', ()=>{
+          if(!twoMinPassed || !cooldownPassed || !canClaimByDay) return;
+          applyDailyReward(nextDay);
+          state.dailyClaimedCount = nextDay;
+          state.lastDailyClaimAt = Date.now();
+          showToast('🎁 Подарок доступен и получен!');
+          renderEventDaily();
+          render();
+          save();
+        });
+      }
+
+      // всплывашка, когда подарок становится доступен (ровно в момент достижения 2 минут)
+      if(!state.dailyAvailableFlag && twoMinPassed){
+        state.dailyAvailableFlag = true;
+        showToast('🎁 Подарок доступен!');
+      }
+    }
+
+    function applyDailyReward(day){
+      switch(day){
+        case 1: // x2 клика на час — временный бафф
+          tempBuffClickMultiplier(2, 60*60);
+          break;
+        case 2: // секретный аксессуар: +1000 очков за 10 секунд (мгновенно 1000? или тиками)
+          tempAddPointsOverTime(1000, 10);
+          break;
+        case 3: // авто-кликер на 5 мин
+          tempAutoClicker(5*60);
+          break;
+        case 4: // +50% дохода на 30 мин
+          tempBuffGlobalMultiplier(1.5, 30*60);
+          break;
+        case 5: // скин
+          showToast('🎁 Скин: Капибара-Снеговик выдан!');
+          break;
+        case 6:
+          tempBuffClickMultiplier(3, 15*60);
+          break;
+        case 7:
+          state.balance += 5000;
+          break;
+        case 8:
+          showToast('🎁 Аксессуар: Шапка Деда Мороза!');
+          break;
+        case 9:
+          tempBuffAutoMultiplier(2, 60*60);
+          break;
+        case 10:
+          showToast('🎁 Золотая мандаринка: +1% постоянного дохода!');
+          // постоянный микро-бафф: увеличим perClickBase на 1% (симуляция постоянного дохода)
+          state.perClickBase = Math.max(1, Math.floor(state.perClickBase * 1.01));
+          state.perSecBase = Math.floor(state.perSecBase * 1.01);
+          break;
+        case 11:
+          state.balance += 10000;
+          break;
+        case 12:
+          tempBuffClickMultiplier(5, 5*60);
+          break;
+        case 13:
+          showToast('🎁 Уникальный скин: Мифическая Капибара (праздничная) — навсегда!');
+          break;
+      }
+    }
+
+    // Временные баффы
+    let tempClickMul = 1.0, tempGlobalMul = 1.0, tempAutoMul = 1.0;
+    function tempBuffClickMultiplier(mul, sec){
+      tempClickMul = mul;
+      setTimeout(()=>{ tempClickMul = 1.0; }, sec*1000);
+    }
+    function tempBuffGlobalMultiplier(mul, sec){
+      tempGlobalMul = mul;
+      setTimeout(()=>{ tempGlobalMul = 1.0; }, sec*1000);
+    }
+    function tempBuffAutoMultiplier(mul, sec){
+      tempAutoMul = mul;
+      setTimeout(()=>{ tempAutoMul = 1.0; }, sec*1000);
+    }
+    // модифицируем доходы с учётом временных баффов
+    const _incomePerClick = incomePerClick;
+    incomePerClick = function(){
+      const base = _incomePerClick();
+      return Math.floor(base * tempClickMul * tempGlobalMul);
+    };
+    const _incomePerSec = incomePerSec;
+    incomePerSec = function(){
+      const base = _incomePerSec();
+      return Math.floor(base * tempAutoMul * tempGlobalMul);
+    };
+
+    function renderEventShop(){
+      const items = [
+        {id:'ev_hat_santa', name:'🎩 Шапка Деда Мороза', price:20, action:()=>showToast('Куплено: Шапка Деда Мороза')},
+        {id:'ev_snow_fx', name:'❄️ Снежинка-эффект (фон)', price:30, action:()=>showToast('Куплено: Снежинка-эффект')},
+        {id:'ev_firework_buff', name:'🧨 Фейерверк-бафф (x3 клика на 10 минут)', price:50, action:()=>tempBuffClickMultiplier(3, 10*60)},
+        {id:'ev_skin_snowcapy', name:'🦫 Скин Капибара-Снеговик', price:100, action:()=>showToast('Куплен скин: Капибара-Снеговик')}
+      ];
+      let html = `<div class="event-section"><h3>🛍️ Магазин эвента (минимум 20 мандаринок)</h3>`;
+      html += `<div class="row"><span class="chip">У тебя: 🍊 ${state.mandarins}</span></div>`;
+      items.forEach(it=>{
+        html += `
+          <div class="event-shop-item">
+            <div class="meta"><div><strong>${it.name}</strong></div><div class="muted">Цена: ${it.price} 🍊</div></div>
+            <div><button class="btn" data-id="${it.id}">Купить</button></div>
+          </div>
+        `;
+      });
+      html += `</div>`;
+      el.eventContent.innerHTML = html;
+
+      el.eventContent.querySelectorAll('button[data-id]').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const id = btn.getAttribute('data-id');
+          const item = items.find(i=>i.id===id);
+          if(!item) return;
+          if(state.mandarins < item.price){ showToast('🍊 Недостаточно мандаринок'); return; }
+          state.mandarins -= item.price;
+          item.action();
+          render();
+          save();
+          renderEventShop();
+        });
+      });
+    }
+
+    function renderEventInfo(){
+      el.eventContent.innerHTML = `
+        <div class="event-section">
+          <h3>🍊 Как получать мандаринки?</h3>
+          <ul>
+            <li>За каждые 50–100 кликов в период эвента → +1 мандаринка</li>
+            <li>За каждые 5 минут игры → +1 мандаринка</li>
+            <li>За ежедневный вход → +1 мандаринка</li>
+          </ul>
+          <div class="muted">Магазин эвента продаёт предметы минимум за 20 мандаринок.</div>
+        </div>
+      `;
+    }
+
+    // Таймер «5 минут = мандаринка»
+    let mandarinTimeTimer = null, mandarinTimeProgress = 0;
+    function startMandarinTime(){
+      if(mandarinTimeTimer) clearInterval(mandarinTimeTimer);
+      mandarinTimeTimer = setInterval(()=>{
+        mandarinTimeProgress++;
+        // каждые 300 секунд (5 минут) — мандаринка
+        if(mandarinTimeProgress >= 300){
+          mandarinTimeProgress = 0;
+          state.mandarins++;
+          showToast('🍊 Мандаринка за время в игре!');
+          render(); save();
+        }
+      }, 1000);
+    }
+
+    // Ежедневный вход: +1 мандаринка при первом входе после суток
+    function grantDailyEntranceMandarin(){
+      const KEY_DAY = 'capy_daily_mandarin_ts';
+      const last = parseInt(localStorage.getItem(KEY_DAY)||'0',10);
+      const now = Date.now();
+      const dayMs = 24*3600*1000;
+      if(last===0 || (now - last) >= dayMs){
+        state.mandarins++;
+        localStorage.setItem(KEY_DAY, String(now));
+        showToast('🍊 Мандаринка за ежедневный вход!');
+      }
+    }
+
+    function tryBuy(type){
+      const prices = getPrices();
+      const price = prices[type];
+      if(state.balance < price) return;
+      state.balance -= price;
+
+      if(type === 'click') state.clickUpgrades++;
+
+      // Авто-апгрейды
+      if(type === 'auto1') state.auto1++;
+      if(type === 'auto2') state.auto2++;
+      if(type === 'auto3') state.auto3++;
+      if(type === 'auto4') state.auto4++;
+      if(type === 'auto5') state.auto5++;
+      if(type === 'auto6') state.auto6++;
+      if(type === 'auto7') state.auto7++;
+      if(type === 'auto8') state.auto8++;
+      if(type === 'auto9') state.auto9++;
+      if(type === 'auto10') state.auto10++;
+
+      // Единственный множитель
+      if(type === 'multMyth'){
+        state.multCount++;
+        state.mythBought = true;
+        showToast('✨ Куплено: Мифическая капибара');
+      }
+
+      // Аксессуары
+      if(type === 'skinGlasses' && !state.accessoriesOwned.glasses){
+        state.accessoriesOwned.glasses = true;
+        showToast('Куплен аксессуар: Модные очки (каждые 10 сек +5)');
+        startGlassesTimer();
+      }
+      if(type === 'skinUshanka' && !state.accessoriesOwned.ushanka){
+        state.accessoriesOwned.ushanka = true;
+        state.regenRate = 2;
+        showToast('Куплен аксессуар: Ушанка (+2 клика/сек)');
+      }
+      if(type === 'skinHat' && !state.accessoriesOwned.hat){
+        state.accessoriesOwned.hat = true;
+        state.balance += 50;
+        showToast('Куплен аксессуар: Шляпа (мгновенно +50)');
+      }
+      if(type === 'skinSuit' && !state.accessoriesOwned.suit){
+        state.accessoriesOwned.suit = true;
+        showToast('Куплен аксессуар: Костюм капибары (доход ×1.2)');
+      }
+
+      render(); save();
+    }
+
+    // Снегопад (canvas)
+    function startSnow(){
+      const c = el.snowCanvas, ctx = c.getContext('2d');
+      let W,H;
+      function resize(){ W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+      resize(); window.addEventListener('resize', resize);
+      const flakes = new Array(120).fill(0).map(()=>({
+        x: Math.random()*W,
+        y: Math.random()*H,
+        r: Math.random()*2 + 1,
+        s: Math.random()*0.5 + 0.3, // скорость
+        w: Math.random()*0.6 - 0.3   // покачивание
+      }));
+      function tick(){
+        ctx.clearRect(0,0,W,H);
+        ctx.fillStyle='rgba(255,255,255,0.85)';
+        flakes.forEach(f=>{
+          f.y += f.s;
+          f.x += f.w;
+          if(f.y > H+5){ f.y = -5; f.x = Math.random()*W; }
+          if(f.x > W+5){ f.x = -5; }
+          if(f.x < -5){ f.x = W+5; }
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI*2);
+          ctx.fill();
+        });
+        requestAnimationFrame(tick);
+      }
+      tick();
+    }
+
+    window.addEventListener('beforeunload', ()=>{
+      state.lastExit = Date.now();
+      save();
+    });
+
+    // Запуск
+    load();
+    restoreOffline();
+    render();
+    startAuto();
+    startAutosave();
+    startRegen();
+    startGlassesTimer();
+    startSnow();
+
+    // Эвент таймеры
+    startMandarinTime();
+    grantDailyEntranceMandarin();
+    // таймер для «2 минуты онлайн» — просто рендерим раздел, он сам проверит
+    setInterval(()=>{}, 1000);
+  </script>
+</body>
+</html>
